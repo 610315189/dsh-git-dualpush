@@ -1,0 +1,17 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Git dual push">
+  <defs>
+    <linearGradient id="gdp-a" x1="6" y1="6" x2="18" y2="18" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#69B9FF"/>
+      <stop offset="1" stop-color="#324DE2"/>
+    </linearGradient>
+    <linearGradient id="gdp-b" x1="18" y1="18" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#45E7A4"/>
+      <stop offset="1" stop-color="#05909D"/>
+    </linearGradient>
+  </defs>
+  <circle cx="11" cy="11" r="4" fill="url(#gdp-a)"/>
+  <circle cx="25" cy="25" r="4" fill="url(#gdp-b)"/>
+  <path d="M11 15v6a4 4 0 0 0 4 4h6" stroke="#8FA3C8" stroke-width="2" stroke-linecap="round" fill="none"/>
+  <path d="M24 19l-4-4 4-4" stroke="#1F2A44" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M20 15h8" stroke="#1F2A44" stroke-width="2" stroke-linecap="round" fill="none"/>
+</svg>

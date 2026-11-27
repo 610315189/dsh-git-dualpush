@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Git 双推工具",
+    "description": "为 Agent 提供只读查看远端状态与带确认令牌的多远端 git push（如 Gitee 与 GitHub 双推）；凭据完全交给本机 git。",
+    "detail": "docs/DETAIL.md"
+  }
+}

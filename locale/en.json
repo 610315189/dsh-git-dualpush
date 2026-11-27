@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Git dual-push tools",
+    "description": "Agent tools for read-only remote status and confirm-gated git push across multiple remotes such as Gitee and GitHub; credentials stay with git.",
+    "detail": "docs/DETAIL.md"
+  }
+}

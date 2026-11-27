@@ -1,0 +1,26 @@
+{
+  "name": "@local/dsh-git-dualpush",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Host-only DSH agent tools for confirm-gated git dual-push across Gitee and GitHub remotes.",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "git.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
