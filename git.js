@@ -48,6 +48,47 @@ async function runGit(ctx, args, cwd, signal) {
   };
 }
 
+// Mirror hosts: when a push to one of these fails (typically unreachable),
+// retry directly against the canonical host. Keys are mirror domains, values
+// are the direct (canonical) domains. Extend as needed, e.g.
+//   MIRROR_HOSTS.set('hub.fastgit', 'github.com')
+const MIRROR_HOSTS = new Map([
+  ['kkgithub.com', 'github.com'],
+]);
+
+/**
+ * Given a remote URL, return the direct URL on the canonical host when the
+ * host is a known mirror; otherwise null. Handles https:// with optional
+ * embedded credentials and git@host:path / ssh://git@host URLs.
+ */
+export function directUrlFor(remoteUrl) {
+  if (typeof remoteUrl !== 'string' || remoteUrl.trim() === '') return null;
+  let m = remoteUrl.match(/^https?:\/\/([^/]+)(\/.*)?$/i);
+  if (m) {
+    const authority = m[1];
+    const host = authority.includes('@') ? authority.slice(authority.lastIndexOf('@') + 1) : authority;
+    const canonical = MIRROR_HOSTS.get(host.toLowerCase());
+    if (!canonical) return null;
+    const creds = authority.includes('@') ? authority.slice(0, authority.lastIndexOf('@') + 1) : '';
+    return `${remoteUrl.slice(0, remoteUrl.indexOf('://') + 3)}${creds}${canonical}${m[2] ?? ''}`;
+  }
+  m = remoteUrl.match(/^(?:ssh:\/\/)?git@([^:/]+):(.*)$/i);
+  if (m) {
+    const canonical = MIRROR_HOSTS.get(m[1].toLowerCase());
+    return canonical ? `git@${canonical}:${m[2]}` : null;
+  }
+  m = remoteUrl.match(/^ssh:\/\/([^/]+)\/(.+)$/i);
+  if (m) {
+    const authority = m[1];
+    const host = authority.includes('@') ? authority.slice(authority.lastIndexOf('@') + 1) : authority;
+    const canonical = MIRROR_HOSTS.get(host.toLowerCase());
+    if (!canonical) return null;
+    const creds = authority.includes('@') ? authority.slice(0, authority.lastIndexOf('@') + 1) : '';
+    return `ssh://${creds}${canonical}/${m[2]}`;
+  }
+  return null;
+}
+
 /** Resolve and validate that a path is a git work tree. */
 export async function validateRepo(repoPath) {
   if (typeof repoPath !== 'string' || repoPath.trim() === '') {
@@ -137,13 +178,30 @@ export async function pushRemotes(ctx, plan, signal) {
     if (signal?.aborted) throw new Error('PUSH_ABORTED');
     const refspec = `${plan.branch}:${plan.branch}`;
     const r = await runGit(ctx, ['push', name, refspec], plan.path, signal);
-    const detail = [r.stdout, r.stderr].filter(Boolean).join('\n').trim();
-    results.push({
+    const entry = {
       remote: name,
       ok: r.ok,
       exitCode: r.exitCode,
-      detail: detail.slice(0, 2000),
-    });
+      detail: [r.stdout, r.stderr].filter(Boolean).join('\n').trim().slice(0, 2000),
+      fallback: null,
+    };
+    // Mirror unreachable: retry once directly against the canonical host.
+    if (!r.ok) {
+      const urlRes = await runGit(ctx, ['remote', 'get-url', name], plan.path, signal);
+      const direct = directUrlFor(urlRes.stdout);
+      if (direct) {
+        const f = await runGit(ctx, ['push', direct, refspec], plan.path, signal);
+        entry.fallback = {
+          attempted: true,
+          url: maskSecrets(direct),
+          ok: f.ok,
+          exitCode: f.exitCode,
+          detail: [f.stdout, f.stderr].filter(Boolean).join('\n').trim().slice(0, 2000),
+        };
+        if (f.ok) entry.ok = true;
+      }
+    }
+    results.push(entry);
   }
   return {
     path: plan.path,

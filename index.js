@@ -27,6 +27,7 @@ const GUIDANCE = `本机已安装 dsh-git-dualpush 插件（Git 双推工具）�
 - 需要推送时用 repo_push_plan 生成方案：传 repoPath 与 remoteNames（如 ["origin","gitee"]），返回 confirmToken。此步不联网、不修改任何东西。
 - 必须把方案展示给用户并取得明确同意后，才调用 repo_push_apply 传 confirmToken 与 confirm:true。令牌 10 分钟有效、单次使用、绑定方案中的远端与分支。
 - 该插件只做 git push，不建仓、不克隆、不删除任何文件；凭据完全依赖本机已配置的 git credential helper 或 SSH key，插件不接收也不存储令牌。
+- 镜像回退：若某远端主机是已知镜像（如 kkgithub.com → github.com）且推送失败（镜像不通），插件会自动改推直连地址（https://github.com/...）一次，并把回退结果一并汇报；直连同样失败才记为失败。
 - 若用户要的是「从 Gitee 批量搬运到 GitHub」，那属于迁移流程，不在本插件范围内，请用普通工具处理。`;
 
 export function apply(ctx) {
@@ -131,7 +132,7 @@ export function apply(ctx) {
   register({
     name: 'repo_push_apply',
     description:
-      '执行双推。必须提供 repo_push_plan 返回的 confirmToken，且 confirm 必须为 true；否则拒绝执行。令牌绑定方案中的远端与分支，一次使用后立即失效。凭据使用本机 git 已配置的 credential helper 或 SSH key，插件不接收令牌。',
+      '执行双推。必须提供 repo_push_plan 返回的 confirmToken，且 confirm 必须为 true；否则拒绝执行。令牌绑定方案中的远端与分支，一次使用后立即失效。凭据使用本机 git 已配置的 credential helper 或 SSH key，插件不接收令牌。若镜像远端（如 kkgithub.com）推送失败，会自动改推直连地址（github.com）一次并一并汇报。',
     parameters: {
       type: 'object',
       properties: {
@@ -165,9 +166,15 @@ export function apply(ctx) {
         `成功: ${result.pushed.length ? result.pushed.join(', ') : '(无)'}`,
         `失败: ${result.failed.length ? result.failed.join(', ') : '(无)'}`,
         '',
-        ...result.results.map(
-          (r) => `- ${r.remote}: ${r.ok ? 'OK' : `失败(exit ${r.exitCode})`}${r.detail ? `\n    ${r.detail.split('\n').join('\n    ')}` : ''}`
-        ),
+        ...result.results.map((r) => {
+          let line = `- ${r.remote}: ${r.ok ? 'OK' : `失败(exit ${r.exitCode})`}`;
+          if (r.detail) line += `\n    ${r.detail.split('\n').join('\n    ')}`;
+          if (r.fallback?.attempted) {
+            line += `\n    镜像不通，已直连回退 → ${r.fallback.url}${r.fallback.ok ? '（成功）' : `（失败 exit ${r.fallback.exitCode}）`}`;
+            if (r.fallback.detail) line += `\n    ${r.fallback.detail.split('\n').join('\n    ')}`;
+          }
+          return line;
+        }),
       ];
       return textResult(lines.join('\n'));
     },

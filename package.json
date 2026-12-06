@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-git-dualpush",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Host-only DSH agent tools for confirm-gated git dual-push across Gitee and GitHub remotes.",
